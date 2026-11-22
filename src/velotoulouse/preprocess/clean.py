@@ -3,6 +3,7 @@ import duckdb
 from dotenv import load_dotenv
 from urllib.request import urlretrieve
 import os
+import json
 
 from velotoulouse.const import (
     FINAL_SCHEMA,
@@ -20,7 +21,7 @@ from velotoulouse.utils import (
 import threading, time
 from datetime import datetime
 
-def preprocess(clean_history=True, sync_latest_snapshot=False):
+def preprocess(clean_history=True, sync_latest_snapshot=False, clean_bank_holidays=True):
 
     print(f"[preprocess] start pid={os.getpid()} thread={threading.current_thread().name} t={datetime.now().strftime("%H:%M:%S.%f")[:-3]}", flush=True)
 
@@ -96,6 +97,20 @@ def preprocess(clean_history=True, sync_latest_snapshot=False):
             con.execute(f"COPY {table_name} TO '{OUTPUT_PATH}' (FORMAT parquet)")
         finally:
             con.close()
+
+    if clean_bank_holidays:
+        
+        BANK_HOLIDAYS_DIR = Path(get_env_var("BANK_HOLIDAYS_DIR")) / 'bank_holidays_fr.json'
+        OUTPUT_PATH = Path(get_env_var("CLEAN_DATA_DIR")) / "bank_holidays_fr_processed.json"
+
+        with open(BANK_HOLIDAYS_DIR, "r") as f:
+            raw = json.load(f)
+            processed = {k: v for k, v in raw.items() if int(k[:4]) > 2025}
+
+        with open(OUTPUT_PATH, "w") as f:
+            f.write(json.dumps(processed))
+
+
     print(f"[preprocess] end pid={os.getpid()} thread={threading.current_thread().name} t={datetime.now().strftime("%H:%M:%S.%f")[:-3]}", flush=True)
 
 

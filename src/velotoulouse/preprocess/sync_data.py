@@ -15,6 +15,8 @@ def main() -> None:
     METADATA_URL = get_env_var("STATIONS_METADATA_URL")
     METADATA_DIR = Path(get_env_var("METADATA_DIR"))
     SNAPSHOTS_FOLDER = Path(get_env_var("SNAPSHOTS_DATA_DIR"))
+    BANK_HOLIDAYS_DIR = Path(get_env_var("BANK_HOLIDAYS_DIR"))
+    BANK_HOLIDAYS_URL = get_env_var("BANK_HOLIDAYS_URL")
 
     # Load config (use profile_name="OTHER" if you have a non-default profile)
     config = oci.config.from_file("~/.oci/config", "DEFAULT")
@@ -54,13 +56,21 @@ def main() -> None:
             f.write(response.data.content)
 
     print("Snapshots were successfully synchronized!")
-    print("======================================================\n")
+    print("=====================================================\n")
 
     print("====================sync-metadata====================")
 
     urlretrieve(METADATA_URL, METADATA_DIR / 'stations-metadata.parquet')
 
     print("Stations metadata was successfully synchronized!")
+    print("=====================================================\n")
+
+    print("==================sync-bank-holidays=================")
+
+    # Update FR bank holidays json
+    urlretrieve(BANK_HOLIDAYS_URL, BANK_HOLIDAYS_DIR / 'bank_holidays_fr.json')
+
+    print("FR bank holidays data was successfully synchronized!")
     print("=====================================================")
 
 

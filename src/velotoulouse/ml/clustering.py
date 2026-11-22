@@ -22,6 +22,7 @@ def clustering():
     WAREHOUSE_DIR = Path(get_env_var("WAREHOUSE_DIR"))
     OUTPUT_PATH = Path(get_env_var("CLEAN_DATA_DIR")) / "clustering.parquet"
 
+
     QUERY = get_clustering_query()
 
     con = duckdb.connect(WAREHOUSE_DIR / "VeloToulouseAnalytics.db", read_only=True)

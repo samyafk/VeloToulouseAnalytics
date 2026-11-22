@@ -140,11 +140,16 @@ def move_to_folder(source_dir, target_dir):
 def get_clustering_query():
     
     QUERY = f"""
+    WITH parsed AS (
         SELECT
             *,
             date_part('isodow', last_updated) as dow
         FROM stations_history
-
+    ),
+    SELECT
+        *,
+        dow IN (6, 7) AS is_weekend
+    FROM parsed
     """
 
     return QUERY
