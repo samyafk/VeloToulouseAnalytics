@@ -20,10 +20,11 @@ def clustering():
     
     load_dotenv()
     WAREHOUSE_DIR = Path(get_env_var("WAREHOUSE_DIR"))
+    BANK_HOLIDAYS_JSON_DIR = Path(get_env_var("CLEAN_DATA_DIR")) / "bank_holidays_fr_processed.json"
     OUTPUT_PATH = Path(get_env_var("CLEAN_DATA_DIR")) / "clustering.parquet"
 
 
-    QUERY = get_clustering_query()
+    QUERY = get_clustering_query(BANK_HOLIDAYS_JSON_DIR)
 
     con = duckdb.connect(WAREHOUSE_DIR / "VeloToulouseAnalytics.db", read_only=True)
     try:

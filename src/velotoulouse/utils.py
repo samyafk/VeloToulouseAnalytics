@@ -1,6 +1,13 @@
 import os
-from velotoulouse.const import get_checks_query
 import shutil
+
+
+def get_env_var(name: str) -> str:
+    value = os.getenv(name)
+    if not value:
+        raise RuntimeError(f"Missing required environment variable: {name}")
+    return value
+
 
 def get_preprocess_query(
         STATIONS_HISTORY_COLUMNS,
@@ -91,12 +98,48 @@ def get_preprocess_query(
     """
     return QUERY
 
-def get_env_var(name: str) -> str:
-    value = os.getenv(name)
-    if not value:
-        raise RuntimeError(f"Missing required environment variable: {name}")
-    return value
 
+def get_checks_query(table_name):
+    CHECKS = {
+        "primary key (id) is unique": f"""
+            SELECT COUNT(*) - COUNT(DISTINCT id) FROM {table_name}
+        """,
+        "no NULL keys": f"""
+            SELECT COUNT(*) FROM {table_name}
+            WHERE station_id IS NULL OR last_updated IS NULL
+        """,
+        "station coordinates are not null": f"""
+            SELECT COUNT(*) FROM {table_name} WHERE lat IS NULL OR lon IS NULL
+        """,
+        "station flags are not null": f"""
+            SELECT COUNT(*) FROM {table_name} WHERE is_installed IS NULL OR is_renting IS NULL OR is_returning IS NULL
+        """,
+        "capacity is not null or negative": f"""
+            SELECT COUNT(*) FROM {table_name}
+            WHERE capacity IS NULL OR capacity < 0
+        """,
+        "num_mechanical is not null or negative": f"""
+            SELECT COUNT(*) FROM {table_name}
+            WHERE num_mechanical IS NULL OR num_mechanical < 0
+        """,
+        "num_electrical is not null or negative": f"""
+            SELECT COUNT(*) FROM {table_name}
+            WHERE num_electrical IS NULL OR num_electrical < 0
+        """,
+        "mechanical + electrical = total": f"""
+            SELECT COUNT(*) FROM {table_name}
+            WHERE num_bikes_available != num_mechanical + num_electrical
+        """,
+        "last_updated timestamps are plausible": f"""
+            SELECT COUNT(*) FROM {table_name}
+            WHERE last_updated < TIMESTAMP '2026-01-01' OR last_updated > now() OR last_updated IS NULL
+        """,
+        "last_reported timestamps are plausible": f"""
+            SELECT COUNT(*) FROM {table_name}
+            WHERE last_reported < TIMESTAMP '2026-01-01' OR last_reported > now() OR last_reported IS NULL
+        """,
+    }
+    return CHECKS
 
 
 def run_checks(con, table_name):
@@ -137,19 +180,32 @@ def move_to_folder(source_dir, target_dir):
         shutil.move(os.path.join(source_dir, file_name), target_dir)
 
 
-def get_clustering_query():
+def get_clustering_query(bank_holiday_json_dir):
     
     QUERY = f"""
     WITH parsed AS (
         SELECT
             *,
-            date_part('isodow', last_updated) as dow
+            date_part('isodow', last_updated) as dow,
+            date_part('isodow', last_updated) IN (6, 7) AS is_weekend
         FROM stations_history
     ),
+    bank_holiday AS (
+        SELECT *
+        FROM read_json(
+            '{bank_holiday_json_dir}'
+        )
+    ),
+    joined AS (
+        SELECT *
+        FROM parsed AS p
+        LEFT JOIN bank_holiday AS bh ON CAST(p.last_updated AS DATE) = bh.holiday_date
+    )
     SELECT
-        *,
-        dow IN (6, 7) AS is_weekend
-    FROM parsed
+        *  EXCEPT(holiday_date, holiday_name),
+        holiday_date IS NOT NULL AS is_holiday,
+        holiday_date IS NULL AND NOT is_weekend AS is_working_day
+    FROM joined
     """
 
     return QUERY

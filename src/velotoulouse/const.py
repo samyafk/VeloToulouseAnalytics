@@ -56,44 +56,50 @@ FINAL_SCHEMA = { # Col: type
     "version" : "VARCHAR",
 }
 
-def get_checks_query(table_name):
-    CHECKS = {
-        "primary key (id) is unique": f"""
-            SELECT COUNT(*) - COUNT(DISTINCT id) FROM {table_name}
-        """,
-        "no NULL keys": f"""
-            SELECT COUNT(*) FROM {table_name}
-            WHERE station_id IS NULL OR last_updated IS NULL
-        """,
-        "station coordinates are not null": f"""
-            SELECT COUNT(*) FROM {table_name} WHERE lat IS NULL OR lon IS NULL
-        """,
-        "station flags are not null": f"""
-            SELECT COUNT(*) FROM {table_name} WHERE is_installed IS NULL OR is_renting IS NULL OR is_returning IS NULL
-        """,
-        "capacity is not null or negative": f"""
-            SELECT COUNT(*) FROM {table_name}
-            WHERE capacity IS NULL OR capacity < 0
-        """,
-        "num_mechanical is not null or negative": f"""
-            SELECT COUNT(*) FROM {table_name}
-            WHERE num_mechanical IS NULL OR num_mechanical < 0
-        """,
-        "num_electrical is not null or negative": f"""
-            SELECT COUNT(*) FROM {table_name}
-            WHERE num_electrical IS NULL OR num_electrical < 0
-        """,
-        "mechanical + electrical = total": f"""
-            SELECT COUNT(*) FROM {table_name}
-            WHERE num_bikes_available != num_mechanical + num_electrical
-        """,
-        "last_updated timestamps are plausible": f"""
-            SELECT COUNT(*) FROM {table_name}
-            WHERE last_updated < TIMESTAMP '2026-01-01' OR last_updated > now() OR last_updated IS NULL
-        """,
-        "last_reported timestamps are plausible": f"""
-            SELECT COUNT(*) FROM {table_name}
-            WHERE last_reported < TIMESTAMP '2026-01-01' OR last_reported > now() OR last_reported IS NULL
-        """,
-    }
-    return CHECKS
+POPUP_CSS = """
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #1f2937;
+  }
+  .card { padding: 14px 16px 12px; }
+  h1 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0 0 12px;
+    line-height: 1.25;
+  }
+  .stats { display: flex; gap: 8px; }
+  .stat {
+    flex: 1;
+    text-align: center;
+    padding: 8px 4px;
+    border-radius: 10px;
+    background: #f3f4f6;
+  }
+  .stat .value { font-size: 22px; font-weight: 700; line-height: 1; }
+  .stat .label {
+    font-size: 10px;
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #6b7280;
+  }
+  .mech .value { color: #16a34a; }
+  .elec .value { color: #2563eb; }
+  .dock .value { color: #d97706; }
+  .stat.empty .value { color: #dc2626; }
+  .bar {
+    display: flex;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: #e5e7eb;
+    margin: 12px 0 8px;
+  }
+  .bar span { display: block; height: 100%; }
+  .footer { font-size: 11px; color: #9ca3af; text-align: right; }
+</style>
+"""

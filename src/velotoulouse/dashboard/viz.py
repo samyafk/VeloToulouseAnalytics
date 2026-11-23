@@ -8,10 +8,12 @@ import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 from streamlit_folium import st_folium
+from datetime import datetime
 
 
 from velotoulouse.preprocess.clean import preprocess
 from velotoulouse.utils import get_env_var
+from velotoulouse.const import POPUP_CSS
 
 
 # ----------------------------------------------------------------------------
@@ -121,29 +123,58 @@ def add_base_tiles(m):
     ).add_to(m)
 
 
+def _stat(css_class: str, value: int, label: str) -> str:
+    empty = " empty" if value == 0 else ""
+    return (
+        f'<div class="stat {css_class}{empty}">'
+        f'<div class="value">{value}</div>'
+        f'<div class="label">{label}</div>'
+        f"</div>"
+    )
+
 def build_popup(row) -> folium.Popup:
+
+    mech = int(row["num_mechanical"])
+    elec = int(row["num_electrical"])
+    docks = int(row["num_docks_available"])
+    total = max(mech + elec + docks, 1)
+
+    updated = pd.to_datetime(row["last_updated"]).tz_localize("UTC").astimezone(tz='Europe/Paris').strftime("%d %b %Y, %H:%M")
+
     content = f"""
-        <h1>{html.escape(str(row["name"]))}</h1>
-        <p>
-            Time : {row["last_updated"]}<br>
-            Mechanical bikes available : {row["num_mechanical"]}<br>
-            Electrical bikes available : {row["num_electrical"]}<br>
-            Parking slots available : {row["num_docks_available"]}
-        </p>
+    {POPUP_CSS}
+    <div class="card">
+      <h1>{html.escape(str(row["name"]))}</h1>
+
+      <div class="stats">
+        {_stat("mech", mech, "Mechanical")}
+        {_stat("elec", elec, "Electric")}
+        {_stat("dock", docks, "Free docks")}
+      </div>
+
+      <div class="bar">
+        <span style="width:{mech / total:.1%}; background:#16a34a"></span>
+        <span style="width:{elec / total:.1%}; background:#2563eb"></span>
+        <span style="width:{docks / total:.1%}; background:#d97706"></span>
+      </div>
+
+      <div class="footer">Updated {updated}</div>
+    </div>
     """
-    iframe = branca.element.IFrame(html=content, width=300, height=200)
-    return folium.Popup(iframe, max_width=500)
+    iframe = branca.element.IFrame(html=content, width=290, height=160)
+    return folium.Popup(iframe, max_width=290)
 
 
 def add_station_markers(m, df):
     for row in df.itertuples(index=False):
         row = pd.Series(row._asdict())
+        is_full_or_empty = (row["num_docks_available"] == 0 or row["num_bikes_available"] == 0)
         folium.Circle(
             location=[row["lat"], row["lon"]],
             radius=RADIUS_FACTOR * row["size"],
             weight=0,
             fill=True,
-            fill_color="#f87e16",
+            fill_color="#F82D16" if is_full_or_empty else "#f87e16",  # Red when full or empty, orange otherwise
             fill_opacity=0.5,
             tooltip=row["name"],
             popup=build_popup(row),
@@ -151,9 +182,6 @@ def add_station_markers(m, df):
 
 
 def build_map(df):
-
-
-    
 
     if df.empty: # Toulouse center coordinates
         center = [43.6047, 1.4442]

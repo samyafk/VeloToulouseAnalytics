@@ -105,7 +105,7 @@ def preprocess(clean_history=True, sync_latest_snapshot=False, clean_bank_holida
 
         with open(BANK_HOLIDAYS_DIR, "r") as f:
             raw = json.load(f)
-            processed = {k: v for k, v in raw.items() if int(k[:4]) > 2025}
+            processed = [{"holiday_date": k, "holiday_name": v} for k, v in raw.items() if int(k[:4]) > 2025]
 
         with open(OUTPUT_PATH, "w") as f:
             f.write(json.dumps(processed))
