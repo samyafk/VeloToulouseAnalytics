@@ -187,7 +187,10 @@ def get_clustering_query(bank_holiday_json_dir):
         SELECT
             *,
             date_part('isodow', last_updated) as dow,
-            date_part('isodow', last_updated) IN (6, 7) AS is_weekend
+            date_part('isodow', last_updated) IN (6, 7) AS is_weekend,
+            date_part('hour', last_updated) AS hour,
+            date_part('minute', last_updated) AS minute,
+            num_bikes_available / (capacity - num_docks_disabled) AS occupancy_rate
         FROM stations_history
     ),
     bank_holiday AS (
@@ -200,11 +203,13 @@ def get_clustering_query(bank_holiday_json_dir):
         SELECT *
         FROM parsed AS p
         LEFT JOIN bank_holiday AS bh ON CAST(p.last_updated AS DATE) = bh.holiday_date
-    )
+    ),
     SELECT
         *  EXCEPT(holiday_date, holiday_name),
         holiday_date IS NOT NULL AS is_holiday,
-        holiday_date IS NULL AND NOT is_weekend AS is_working_day
+        holiday_date IS NULL AND NOT is_weekend AS is_working_day,
+        cos(2 * pi() * (hour + minute / 60.0) / 24.0) AS time_cos,
+        sin(2 * pi() * (hour + minute / 60.0) / 24.0) AS time_sin
     FROM joined
     """
 
