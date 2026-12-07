@@ -1,9 +1,9 @@
 from pathlib import Path
-import duckdb
 from dotenv import load_dotenv
 from urllib.request import urlretrieve
-import os
-import json
+import os, json, csv, duckdb, threading, time, pandas as pd
+from datetime import datetime
+from lxml import etree
 
 from velotoulouse.const import (
     FINAL_SCHEMA,
@@ -18,10 +18,8 @@ from velotoulouse.utils import (
     get_preprocess_query,
     move_to_folder
 )
-import threading, time
-from datetime import datetime
 
-def preprocess(clean_history=True, sync_latest_snapshot=False, clean_bank_holidays=True):
+def preprocess(clean_history=True, sync_latest_snapshot=False, clean_bank_holidays=True, clean_metro_stations=True):
 
     print(f"[preprocess] start pid={os.getpid()} thread={threading.current_thread().name} t={datetime.now().strftime("%H:%M:%S.%f")[:-3]}", flush=True)
 
@@ -110,10 +108,37 @@ def preprocess(clean_history=True, sync_latest_snapshot=False, clean_bank_holida
         with open(OUTPUT_PATH, "w") as f:
             f.write(json.dumps(processed))
 
+    if clean_metro_stations:
+
+        METRO_STATIONS_DIR = Path(get_env_var("METADATA_DIR")) / 'tisseo_stops.xml'
+        OUTPUT_PATH = Path(get_env_var("CLEAN_DATA_DIR")) / "tisseo_stops_processed.parquet"
+
+        NS = {"n": "http://www.netex.org.uk/netex"}
+
+        tree = etree.parse(METRO_STATIONS_DIR)
+
+        rows = []
+        for q in tree.xpath("//n:Quay", namespaces=NS):
+            transport = q.findtext("n:TransportMode", namespaces=NS)
+            if transport in ['metro', 'tram', 'cable']:
+                rows.append({
+                    "name": q.findtext("n:Name", namespaces=NS),
+                    "mode": transport,
+                    "lat": q.findtext("n:Centroid/n:Location/n:Latitude", namespaces=NS),
+                    "lon": q.findtext("n:Centroid/n:Location/n:Longitude", namespaces=NS),
+                })
+
+        df = pd.DataFrame(rows).drop_duplicates()
+        df[["lat", "lon"]] = df[["lat", "lon"]].astype(float)
+        df = df.groupby(['name', 'mode'], as_index=False)[['lat', 'lon']].mean()
+
+        df.to_parquet(OUTPUT_PATH)
+
 
     print(f"[preprocess] end pid={os.getpid()} thread={threading.current_thread().name} t={datetime.now().strftime("%H:%M:%S.%f")[:-3]}", flush=True)
 
 
 
 if __name__ == "__main__":
-    preprocess()
+    preprocess(clean_history=False, sync_latest_snapshot=False, clean_bank_holidays=False, clean_metro_stations=True)
+    # preprocess()

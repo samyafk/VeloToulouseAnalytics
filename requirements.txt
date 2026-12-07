@@ -8,4 +8,5 @@ folium
 streamlit_folium
 branca
 pandas
+lxml
 -e .

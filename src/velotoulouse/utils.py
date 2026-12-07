@@ -1,5 +1,6 @@
 import os
 import shutil
+import requests, pandas as pd
 
 
 def get_env_var(name: str) -> str:
@@ -190,7 +191,8 @@ def get_clustering_query(bank_holiday_json_dir):
             date_part('isodow', last_updated) IN (6, 7) AS is_weekend,
             date_part('hour', last_updated) AS hour,
             date_part('minute', last_updated) AS minute,
-            num_bikes_available / (capacity - num_docks_disabled) AS occupancy_rate
+            num_bikes_available / (capacity - num_docks_disabled) AS occupancy_rate,
+            num_electrical / num_bikes_available AS ebike_share
         FROM stations_history
     ),
     bank_holiday AS (
