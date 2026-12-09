@@ -140,5 +140,5 @@ def preprocess(clean_history=True, sync_latest_snapshot=False, clean_bank_holida
 
 
 if __name__ == "__main__":
-    preprocess(clean_history=False, sync_latest_snapshot=False, clean_bank_holidays=False, clean_metro_stations=True)
-    # preprocess()
+    # preprocess(clean_history=False, sync_latest_snapshot=False, clean_bank_holidays=False, clean_metro_stations=True)
+    preprocess()

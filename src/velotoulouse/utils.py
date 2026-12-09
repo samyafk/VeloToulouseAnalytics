@@ -181,7 +181,7 @@ def move_to_folder(source_dir, target_dir):
         shutil.move(os.path.join(source_dir, file_name), target_dir)
 
 
-def get_clustering_query(bank_holiday_json_dir):
+def get_clustering_query(bank_holiday_json_dir, metadata_dir, tisseo_stops_dir):
     
     QUERY = f"""
     WITH parsed AS (
@@ -201,7 +201,40 @@ def get_clustering_query(bank_holiday_json_dir):
             '{bank_holiday_json_dir}'
         )
     ),
-    joined AS (
+    stations_metadata AS (
+        SELECT 
+            station_id,
+            lat,
+            lon
+        FROM read_parquet(
+            '{metadata_dir}'
+        )
+    ),
+    tisseo_stops AS (
+        SELECT *
+        FROM read_parquet(
+            '{tisseo_stops_dir}'
+        )
+    ),
+    distance AS (
+        SELECT
+        sm.station_id,
+        name AS nearest_stop_name,
+        mode AS nearest_stop_mode,
+        ts.lat AS nearest_stop_lat,
+        ts.lon AS nearest_stop_lon,
+        ST_Distance_Sphere(
+            ST_Point(CAST(sm.lat AS DOUBLE), CAST(sm.lon AS DOUBLE)),
+            ST_Point(CAST(ts.lat AS DOUBLE), CAST(ts.lon AS DOUBLE))
+        ) AS dst_nearest_stop
+        FROM stations_metadata AS sm
+        CROSS JOIN tisseo_stops AS ts
+        QUALIFY ROW_NUMBER() OVER (
+            PARTITION BY sm.station_id
+            ORDER BY dst_nearest_stop
+        ) = 1
+    ),
+    final AS (
         SELECT *
         FROM parsed AS p
         LEFT JOIN bank_holiday AS bh ON CAST(p.last_updated AS DATE) = bh.holiday_date
@@ -212,7 +245,8 @@ def get_clustering_query(bank_holiday_json_dir):
         holiday_date IS NULL AND NOT is_weekend AS is_working_day,
         cos(2 * pi() * (hour + minute / 60.0) / 24.0) AS time_cos,
         sin(2 * pi() * (hour + minute / 60.0) / 24.0) AS time_sin
-    FROM joined
+    FROM final
+    LEFT JOIN distance USING (station_id);
     """
 
     return QUERY
